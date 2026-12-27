@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+# No perfil estevam5s os privados não têm minutos do Actions: a conferência
+# destes projetos roda na organização ltd-estacio, com o mesmo commit.
+jobs:
+  conferir:
+    if: github.repository_owner != 'estevam5s' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar
+        run: pip install -e ".[dev]" pytest || pip install -e . pytest
+      - name: Testar
+        run: python -m pytest -q
+      - name: Montar o pacote
+        run: pip install build && python -m build
+  segredos:
+    if: github.repository_owner != 'estevam5s' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Procurar chaves no código
+        run: |
+          if git grep -nIE '(sk_live_|rk_live_|ghp_[A-Za-z0-9]{36}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|nvapi-[A-Za-z0-9_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY)' -- . ':(exclude).github' ; then
+            echo "::error::há uma chave no código"; exit 1
+          fi
